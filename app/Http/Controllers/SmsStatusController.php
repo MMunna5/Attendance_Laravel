@@ -25,7 +25,9 @@ class SmsStatusController extends Controller
                             foreach ($messages as $msg) {
                                 $msg->update([
                                     'status' => AbsenceSms::STATUS_PENDING,
+                                    'attempts' => 0,
                                     'next_attempt_at' => null,
+                                    'last_error' => '',
                                 ]);
                                 SendAbsenceSms::dispatch($msg->id);
                             }
@@ -36,7 +38,9 @@ class SmsStatusController extends Controller
                             foreach ($messages as $msg) {
                                 $msg->update([
                                     'status' => TeacherAbsenceSms::STATUS_PENDING,
+                                    'attempts' => 0,
                                     'next_attempt_at' => null,
+                                    'last_error' => '',
                                 ]);
                                 SendTeacherAbsenceSms::dispatch($msg->id);
                             }
@@ -46,13 +50,13 @@ class SmsStatusController extends Controller
                 if ($kind === 'student') {
                     $msg = AbsenceSms::where('status', AbsenceSms::STATUS_FAILED)->find($id);
                     if ($msg) {
-                        $msg->update(['status' => AbsenceSms::STATUS_PENDING, 'next_attempt_at' => null]);
+                        $msg->update(['status' => AbsenceSms::STATUS_PENDING, 'attempts' => 0, 'next_attempt_at' => null, 'last_error' => '']);
                         SendAbsenceSms::dispatch($msg->id);
                     }
                 } elseif ($kind === 'teacher') {
                     $msg = TeacherAbsenceSms::where('status', TeacherAbsenceSms::STATUS_FAILED)->find($id);
                     if ($msg) {
-                        $msg->update(['status' => TeacherAbsenceSms::STATUS_PENDING, 'next_attempt_at' => null]);
+                        $msg->update(['status' => TeacherAbsenceSms::STATUS_PENDING, 'attempts' => 0, 'next_attempt_at' => null, 'last_error' => '']);
                         SendTeacherAbsenceSms::dispatch($msg->id);
                     }
                 }
