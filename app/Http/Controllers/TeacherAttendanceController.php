@@ -1,104 +1,123 @@
 <?php
 
-namespace App\Http\Controllers;
+namespace App\\Http\\Controllers;
 
-use App\Jobs\SendTeacherAbsenceSms;
-use App\Models\Teacher;
-use App\Models\TeacherAbsenceSms;
-use App\Models\TeacherAttendance;
-use Illuminate\Http\Request;
-use Illuminate\Support\Facades\DB;
+use App\\Jobs\\SendTeacherAbsenceSms;
+use App\\Models\\Teacher;
+use App\\Models\\TeacherAbsenceSms;
+use App\\Models\\TeacherAttendance;
+use Illuminate\\Http\\Request;
+use Illuminate\\Support\\Facades\\DB;
 
 class TeacherAttendanceController extends Controller
 {
     public function show(Request $request)
     {
         $today = now('Asia/Dhaka')->toDateString();
-        $fullAlready = TeacherAttendance::whereHas('teacher', fn ($q) => $q->where('employment_type', Teacher::EMPLOYMENT_FULL))->where('date', $today)->exists();
-        $partAlready = TeacherAttendance::whereHas('teacher', fn ($q) => $q->where('employment_type', Teacher::EMPLOYMENT_PART))->where('date', $today)->exists();
-
         $teachers = Teacher::orderBy('id')->get();
-        $attendanceMap = TeacherAttendance::where('date', $today)->pluck('is_present', 'teacher_id');
+        $attendanceMap = TeacherAttendance::where('date', $today)->get()->keyBy('teacher_id');
 
-        $teacherRows = $teachers->map(fn ($t) => ['teacher' => $t, 'is_present' => $attendanceMap->get($t->id, true)]);
-        $fullTimeRows = $teacherRows->filter(fn ($r) => $r['teacher']->employment_type === Teacher::EMPLOYMENT_FULL)->values();
-        $partTimeRows = $teacherRows->filter(fn ($r) => $r['teacher']->employment_type === Teacher::EMPLOYMENT_PART)->values();
+        $teacherRows = $teachers->map(function ($teacher) use ($attendanceMap) {
+            $record = $attendanceMap->get($teacher->id);
+
+            return [
+                'teacher' => $teacher,
+                'is_marked' => $record !== null,
+                'is_present' => $record ? (bool) $record->is_present : true,
+            ];
+        });
+
+        $fullTimeRows = $teacherRows->filter(fn ($row) => $row['teacher']->employment_type === Teacher::EMPLOYMENT_FULL)->values();
+        $partTimeRows = $teacherRows->filter(fn ($row) => $row['teacher']->employment_type === Teacher::EMPLOYMENT_PART)->values();
+
+        $fullMarked = $fullTimeRows->where('is_marked', true);
+        $partMarked = $partTimeRows->where('is_marked', true);
 
         return view('teacher-attendance.mark', [
             'today' => $today,
-            'fullAlreadyMarked' => $fullAlready,
-            'partAlreadyMarked' => $partAlready,
+            'fullAlreadyMarked' => $fullMarked->isNotEmpty(),
+            'partAlreadyMarked' => $partMarked->isNotEmpty(),
             'fullTimeRows' => $fullTimeRows,
             'partTimeRows' => $partTimeRows,
-            'fullPresent' => $fullAlready ? $fullTimeRows->where('is_present', true)->count() : 0,
-            'fullAbsent' => $fullAlready ? $fullTimeRows->count() - $fullTimeRows->where('is_present', true)->count() : 0,
-            'partPresent' => $partAlready ? $partTimeRows->where('is_present', true)->count() : 0,
-            'partAbsent' => $partAlready ? $partTimeRows->count() - $partTimeRows->where('is_present', true)->count() : 0,
+            'fullPresent' => $fullMarked->where('is_present', true)->count(),
+            'fullAbsent' => $fullMarked->where('is_present', false)->count(),
+            'partPresent' => $partMarked->where('is_present', true)->count(),
+            'partAbsent' => $partMarked->where('is_present', false)->count(),
             'totalTeachers' => $teachers->count(),
-            'saved' => false,
-            'savedType' => null,
-            'smsQueuedCount' => 0,
         ]);
     }
 
     public function store(Request $request)
     {
+        $validated = $request->validate([
+            'section' => ['required', 'in:full,part'],
+        ]);
+
         $today = now('Asia/Dhaka')->toDateString();
-        $section = $request->input('section');
+        $employmentType = $validated['section'] === 'full'
+            ? Teacher::EMPLOYMENT_FULL
+            : Teacher::EMPLOYMENT_PART;
 
-        $fullAlready = TeacherAttendance::whereHas('teacher', fn ($q) => $q->where('employment_type', Teacher::EMPLOYMENT_FULL))->where('date', $today)->exists();
-        $partAlready = TeacherAttendance::whereHas('teacher', fn ($q) => $q->where('employment_type', Teacher::EMPLOYMENT_PART))->where('date', $today)->exists();
+        $smsIdsToDispatch = [];
 
-        $employmentType = null;
-        if ($section === 'full' && !$fullAlready) {
-            $employmentType = Teacher::EMPLOYMENT_FULL;
-        } elseif ($section === 'part' && !$partAlready) {
-            $employmentType = Teacher::EMPLOYMENT_PART;
-        }
+        DB::transaction(function () use ($request, $today, $employmentType, &$smsIdsToDispatch) {
+            $teachers = Teacher::where('employment_type', $employmentType)
+                ->orderBy('id')
+                ->get();
 
-        $smsQueuedCount = 0;
-        if ($employmentType) {
-            DB::transaction(function () use ($request, $employmentType, $today, &$smsQueuedCount) {
-                $alreadyMarked = TeacherAttendance::whereHas('teacher', fn ($q) => $q->where('employment_type', $employmentType))
-                    ->where('date', $today)->lockForUpdate()->exists();
+            $existing = TeacherAttendance::whereIn('teacher_id', $teachers->pluck('id'))
+                ->where('date', $today)
+                ->lockForUpdate()
+                ->get()
+                ->keyBy('teacher_id');
 
-                if (!$alreadyMarked) {
-                    $sectionTeachers = Teacher::where('employment_type', $employmentType)->orderBy('id')->get();
-                    $attendanceRows = [];
-                    $absentTeachers = [];
-                    $timestamp = now();
+            foreach ($teachers as $teacher) {
+                $status = $request->input("att_{$teacher->id}", 'present');
+                if (!in_array($status, ['present', 'absent'], true)) {
+                    continue;
+                }
 
-                    foreach ($sectionTeachers as $teacher) {
-                        $status = $request->input("tatt_{$teacher->id}", 'present');
-                        $isPresent = $status === 'present';
-                        $attendanceRows[] = [
-                            'teacher_id' => $teacher->id,
-                            'date' => $today,
-                            'is_present' => $isPresent,
-                            'created_at' => $timestamp,
-                            'updated_at' => $timestamp,
-                        ];
+                $isPresent = $status === 'present';
+                $previous = $existing->get($teacher->id);
+                $becameAbsent = false;
 
-                        if (!$isPresent) {
-                            $absentTeachers[] = $teacher;
-                        }
-                    }
+                if (!$previous) {
+                    TeacherAttendance::create([
+                        'teacher_id' => $teacher->id,
+                        'date' => $today,
+                        'is_present' => $isPresent,
+                    ]);
+                    $becameAbsent = !$isPresent;
+                } elseif ((bool) $previous->is_present !== $isPresent) {
+                    $previous->is_present = $isPresent;
+                    $previous->save();
+                    $becameAbsent = !$isPresent;
+                }
 
-                    if ($attendanceRows) {
-                        TeacherAttendance::insertOrIgnore($attendanceRows);
-                    }
+                // Notify only for a new absence or Present -> Absent transition.
+                // Re-saving an existing absence, or changing Absent -> Present,
+                // must not send another SMS.
+                if ($becameAbsent) {
+                    $sms = TeacherAbsenceSms::firstOrCreate([
+                        'teacher_id' => $teacher->id,
+                        'date' => $today,
+                    ]);
 
-                    foreach ($absentTeachers as $teacher) {
-                        $sms = TeacherAbsenceSms::firstOrCreate(['teacher_id' => $teacher->id, 'date' => $today]);
-                        if ($sms->wasRecentlyCreated) {
-                            SendTeacherAbsenceSms::dispatch($sms->id);
-                            $smsQueuedCount++;
-                        }
+                    if ($sms->wasRecentlyCreated) {
+                        $smsIdsToDispatch[] = $sms->id;
                     }
                 }
-            });
+            }
+        });
+
+        // Dispatch only after attendance and its SMS outbox have committed.
+        foreach ($smsIdsToDispatch as $smsId) {
+            SendTeacherAbsenceSms::dispatch($smsId)->afterCommit();
         }
 
-        return redirect()->route('teacher-attendance.show')->with('saved', true)->with('sms_queued_count', $smsQueuedCount);
+        return redirect()->route('teacher-attendance.show')
+            ->with('saved', true)
+            ->with('saved_type', $validated['section'])
+            ->with('sms_queued_count', count($smsIdsToDispatch));
     }
 }
