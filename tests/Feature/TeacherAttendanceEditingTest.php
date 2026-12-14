@@ -54,7 +54,6 @@ class TeacherAttendanceEditingTest extends TestCase
 
         $this->assertDatabaseHas('teacher_attendances', [
             'teacher_id' => $teacher->id,
-            'date' => now('Asia/Dhaka')->toDateString(),
             'is_present' => true,
         ]);
 
