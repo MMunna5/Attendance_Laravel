@@ -2,15 +2,20 @@
 @section('title', 'Teacher Attendance - Attendance Register')
 @section('header_title', "Today's Teacher Attendance")
 @section('header_meta')
-<div class="text-sm text-green-100 mt-1">{{ \Carbon\Carbon::parse($today)->format('l, d F Y') }}</div>
+<div class="text-sm text-green-100 mt-1">{{ \\Carbon\\Carbon::parse($today)->format('l, d F Y') }}</div>
 @endsection
 
 @section('content')
 @if(session('saved'))
 <div class="bg-green-50 border border-green-200 text-forest rounded-xl p-4 mb-5 text-sm">
-    Teacher attendance saved. @if(session('sms_queued_count'))· {{ session('sms_queued_count') }} absence SMS queued.@endif
+    Teacher attendance {{ session('saved_type') ? 'updated' : 'saved' }}.
+    @if(session('sms_queued_count')) · {{ session('sms_queued_count') }} absence SMS queued.@endif
 </div>
 @endif
+
+<div class="bg-blue-50 border border-blue-200 text-blue-900 rounded-xl p-3 mb-5 text-sm">
+    Admin can directly change today's Present / Absent status below and save the updated attendance.
+</div>
 
 @foreach([['full', 'Full-time', $fullTimeRows, $fullAlreadyMarked, $fullPresent, $fullAbsent, 0], ['part', 'Part-time', $partTimeRows, $partAlreadyMarked, $partPresent, $partAbsent, $fullTimeRows->count()]] as [$sectionKey, $label, $rows, $already, $present, $absent, $offset])
 <div class="bg-white border border-gray-200 rounded-xl p-4 mb-5 shadow-sm">
@@ -36,26 +41,22 @@
                     <div class="font-semibold text-forest-deep text-sm">{{ $row['teacher']->name }}</div>
                     <div class="text-xs text-ink-soft">{{ $row['teacher']->mobile ?: 'No phone' }}</div>
                 </div>
-                @if($already)
-                    <span class="px-3 py-1.5 rounded-lg text-[11px] font-bold {{ $row['is_present'] ? 'bg-present text-white' : 'bg-absent text-white' }}">
-                        {{ $row['is_present'] ? 'Present' : 'Absent' }}
-                    </span>
-                @else
+                <div class="flex gap-1.5 flex-shrink-0">
                     <label class="cursor-pointer">
-                        <input type="radio" name="tatt_{{ $row['teacher']->id }}" value="present" class="peer sr-only" checked>
+                        <input type="radio" name="att_{{ $row['teacher']->id }}" value="present" class="peer sr-only" @checked($row['is_present'])>
                         <span class="block text-center px-2.5 py-1.5 rounded-lg text-[11px] font-bold bg-white border border-gray-200 text-ink-soft peer-checked:bg-present peer-checked:text-white peer-checked:border-present transition">Present</span>
                     </label>
                     <label class="cursor-pointer">
-                        <input type="radio" name="tatt_{{ $row['teacher']->id }}" value="absent" class="peer sr-only">
+                        <input type="radio" name="att_{{ $row['teacher']->id }}" value="absent" class="peer sr-only" @checked(!$row['is_present'])>
                         <span class="block text-center px-2.5 py-1.5 rounded-lg text-[11px] font-bold bg-white border border-gray-200 text-ink-soft peer-checked:bg-absent peer-checked:text-white peer-checked:border-absent transition">Absent</span>
                     </label>
-                @endif
+                </div>
             </div>
             @endforeach
         </div>
-        @if(!$already)
-        <button type="submit" class="w-full bg-forest text-white font-bold py-2.5 rounded-lg hover:bg-forest-deep transition">Save {{ $label }} Attendance</button>
-        @endif
+        <button type="submit" class="w-full bg-forest text-white font-bold py-2.5 rounded-lg hover:bg-forest-deep transition">
+            {{ $already ? 'Update' : 'Save' }} {{ $label }} Attendance
+        </button>
     </form>
     @else
     <div class="text-sm text-ink-soft py-4 text-center">No {{ strtolower($label) }} teachers found.</div>
