@@ -102,7 +102,7 @@
         </div>
         <div class="student-actions flex gap-4 text-sm font-semibold flex-shrink-0">
             <a href="{{ route('students.edit', $student) }}" class="text-forest hover:underline">Edit</a>
-            <a href="{{ route('students.confirm-delete', $student) }}" class="text-absent hover:underline">Delete</a>
+            <a href="{{ route('students.confirm-delete', ['student' => $student, 'next' => request()->getRequestUri()]) }}" class="text-absent hover:underline">Delete</a>
         </div>
     </div>
     @endforeach
