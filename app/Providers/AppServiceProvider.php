@@ -19,6 +19,14 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
-        //
+        RateLimiter::for('login', function (Request $request) {
+            $username = mb_strtolower(trim((string) $request->input('username')));
+            $ip = (string) ($request->ip() ?? 'unknown');
+
+            return [
+                Limit::perMinute(5)->by('login:' . hash('sha256', $ip . '|' . $username)),
+                Limit::perMinute(40)->by('login-ip:' . $ip),
+            ];
+        });
     }
 }
