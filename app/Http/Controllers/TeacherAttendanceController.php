@@ -1,13 +1,13 @@
 <?php
 
-namespace App\\Http\\Controllers;
+namespace App\Http\Controllers;
 
-use App\\Jobs\\SendTeacherAbsenceSms;
-use App\\Models\\Teacher;
-use App\\Models\\TeacherAbsenceSms;
-use App\\Models\\TeacherAttendance;
-use Illuminate\\Http\\Request;
-use Illuminate\\Support\\Facades\\DB;
+use App\Jobs\SendTeacherAbsenceSms;
+use App\Models\Teacher;
+use App\Models\TeacherAbsenceSms;
+use App\Models\TeacherAttendance;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 
 class TeacherAttendanceController extends Controller
 {
