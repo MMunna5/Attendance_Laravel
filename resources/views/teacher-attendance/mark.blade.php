@@ -44,11 +44,11 @@
                 <div class="flex gap-1.5 flex-shrink-0">
                     <label class="cursor-pointer">
                         <input type="radio" name="att_{{ $row['teacher']->id }}" value="present" class="peer sr-only" @checked($row['is_present'])>
-                        <span class="block text-center px-2.5 py-1.5 rounded-lg text-[11px] font-bold bg-white border border-gray-200 text-ink-soft peer-checked:bg-present peer-checked:text-white peer-checked:border-present transition">Present</span>
+                        <span class="block text-center px-2.5 py-1.5 rounded-lg text-[11px] font-bold bg-white border border-gray-200 text-ink-soft peer-checked:bg-present peer-checked:text-white peer-checked:border-present transition">{{ $row['is_marked'] && !$row['is_present'] ? 'Mark Present' : 'Present' }}</span>
                     </label>
                     <label class="cursor-pointer">
                         <input type="radio" name="att_{{ $row['teacher']->id }}" value="absent" class="peer sr-only" @checked(!$row['is_present'])>
-                        <span class="block text-center px-2.5 py-1.5 rounded-lg text-[11px] font-bold bg-white border border-gray-200 text-ink-soft peer-checked:bg-absent peer-checked:text-white peer-checked:border-absent transition">Absent</span>
+                        <span class="block text-center px-2.5 py-1.5 rounded-lg text-[11px] font-bold bg-white border border-gray-200 text-ink-soft peer-checked:bg-absent peer-checked:text-white peer-checked:border-absent transition">{{ $row['is_marked'] && $row['is_present'] ? 'Mark Absent' : 'Absent' }}</span>
                     </label>
                 </div>
             </div>
