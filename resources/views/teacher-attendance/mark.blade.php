@@ -2,7 +2,7 @@
 @section('title', 'Teacher Attendance - Attendance Register')
 @section('header_title', "Today's Teacher Attendance")
 @section('header_meta')
-<div class="text-sm text-green-100 mt-1">{{ \\Carbon\\Carbon::parse($today)->format('l, d F Y') }}</div>
+<div class="text-sm text-green-100 mt-1">{{ \Carbon\Carbon::parse($today)->format('l, d F Y') }}</div>
 @endsection
 
 @section('content')
