@@ -58,6 +58,7 @@ Route::middleware('auth')->group(function () {
         Route::post('/teacher-attendance', [TeacherAttendanceController::class, 'store'])->name('teacher-attendance.store');
         Route::get('/teacher-attendance-history', [HistoryController::class, 'teacherAttendanceHistory'])->name('teacher-attendance-history');
         Route::get('/teacher-attendance-history/{teacher}', [HistoryController::class, 'teacherHistoryDetail'])->name('teacher-history-detail');
+        Route::post('/teacher-attendance/{teacher}/correct', [HistoryController::class, 'correctTeacherAttendance'])->name('history.correct-teacher-attendance');
         Route::get('/teacher-attendance-export', [HistoryController::class, 'exportTeacherAttendance'])->name('history.export-teacher-attendance');
 
         Route::get('/attendance-history', [HistoryController::class, 'attendanceHistory'])->name('history.attendance');
