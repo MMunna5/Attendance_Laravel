@@ -8,7 +8,8 @@
     <p class="text-sm text-ink-soft">This will also delete all of their attendance history. This cannot be undone.</p>
     <form method="post" action="{{ route('students.destroy', $student) }}" class="flex gap-3 justify-center">
         @csrf
-        <a href="{{ route('students.index') }}" class="bg-gray-100 text-ink font-bold px-5 py-2.5 rounded-lg hover:bg-gray-200 transition">Cancel</a>
+        <input type="hidden" name="next" value="{{ $returnUrl }}">
+        <a href="{{ $returnUrl }}" class="bg-gray-100 text-ink font-bold px-5 py-2.5 rounded-lg hover:bg-gray-200 transition">Cancel</a>
         <button type="submit" class="bg-absent text-white font-bold px-5 py-2.5 rounded-lg hover:opacity-90 transition">Delete</button>
     </form>
 </div>
