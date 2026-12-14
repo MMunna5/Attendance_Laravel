@@ -3,6 +3,10 @@
 @section('header_title', 'Teacher Attendance History')
 
 @section('content')
+<div class="mb-4 rounded-xl border border-blue-200 bg-blue-50 px-4 py-3 text-sm text-blue-900">
+    Attendance correction: open a teacher's View / Change page to review each date and correct Present or Absent.
+</div>
+
 <form method="get" class="bg-white border border-gray-200 rounded-xl p-4 mb-6 shadow-sm flex flex-wrap gap-3 items-end">
     <input type="month" name="month" value="{{ $monthStr }}" class="border border-gray-300 rounded-lg px-3 py-2.5 text-sm">
     <button type="submit" class="bg-forest text-white text-sm font-bold px-5 py-2.5 rounded-lg hover:bg-forest-deep transition">Filter</button>
@@ -26,7 +30,7 @@
             <span class="text-present">{{ $r['present'] }} Present</span>
             <span class="text-absent">{{ $r['absent'] }} Absent</span>
         </div>
-        <div class="flex-shrink-0 text-forest text-xs font-bold hidden sm:block">Details →</div>
+        <div class="flex-shrink-0 text-forest text-xs font-bold hidden sm:block">View / Change →</div>
     </a>
     @empty
     <div class="text-center text-ink-soft py-8 bg-white border border-gray-200 rounded-xl text-sm">No {{ strtolower($label) }} teachers found.</div>
