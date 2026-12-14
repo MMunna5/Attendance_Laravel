@@ -282,21 +282,58 @@ class AttendanceController extends Controller
 
     private function buildStudentRows($students, ?string $currentClass, string $today): array
     {
-        if (!$currentClass) {
+        if (!$currentClass || $students->isEmpty()) {
             return [];
         }
-        $attendanceMap = Attendance::whereHas('student', fn ($q) => $q->where('class_name', $currentClass))
-            ->where('date', $today)->pluck('is_present', 'student_id');
 
-        return $students->map(function ($student) use ($attendanceMap) {
+        // Load the latest five dates with attendance records for this class.
+        // Today is excluded because today's status is shown by the controls.
+        // Fetch the dates once, then fetch all student/date records in one query.
+        $studentIds = $students->pluck('id');
+        $historyDates = Attendance::whereIn('student_id', $studentIds)
+            ->where('date', '<', $today)
+            ->select('date')
+            ->distinct()
+            ->orderByDesc('date')
+            ->limit(5)
+            ->pluck('date')
+            ->map(fn ($date) => Carbon::parse($date)->toDateString())
+            ->reverse()
+            ->values();
+
+        $historyMap = collect();
+        if ($historyDates->isNotEmpty()) {
+            $historyMap = Attendance::whereIn('student_id', $studentIds)
+                ->whereIn('date', $historyDates)
+                ->get(['student_id', 'date', 'is_present'])
+                ->mapWithKeys(fn ($record) => [
+                    $record->student_id . '|' . Carbon::parse($record->date)->toDateString() => (bool) $record->is_present,
+                ]);
+        }
+
+        $attendanceMap = Attendance::whereIn('student_id', $studentIds)
+            ->where('date', $today)
+            ->pluck('is_present', 'student_id');
+
+        return $students->map(function ($student) use ($attendanceMap, $historyDates, $historyMap) {
             $marked = $attendanceMap->has($student->id);
-            $isPresent = $attendanceMap->get($student->id, true);
+            $isPresent = (bool) $attendanceMap->get($student->id, true);
+
             return [
                 'student' => $student,
                 'is_marked' => $marked,
                 'is_present' => $isPresent,
                 'present_checked' => (!$marked || $isPresent) ? 'checked' : '',
                 'absent_checked' => ($marked && !$isPresent) ? 'checked' : '',
+                'history' => $historyDates->map(function ($date) use ($student, $historyMap) {
+                    $key = $student->id . '|' . $date;
+                    return [
+                        'date' => $date,
+                        'status' => $historyMap->has($key)
+                            ? ($historyMap->get($key) ? 'present' : 'absent')
+                            : 'none',
+                    ];
+                })->all(),
             ];
         })->all();
     }
