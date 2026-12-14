@@ -35,7 +35,6 @@ jobs:
       - name: Prepare application environment
         run: |
           cp .env.example .env
-          php artisan key:generate --force
 
       - name: Run Laravel test suite
         run: php artisan test
