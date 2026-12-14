@@ -93,15 +93,46 @@ class StudentController extends Controller
         }
     }
 
-    public function confirmDelete(Student $student)
+    public function confirmDelete(Request $request, Student $student)
     {
-        return view('students.confirm-delete', compact('student'));
+        $returnUrl = $this->safeStudentReturnUrl($request, $request->query('next'));
+
+        return view('students.confirm-delete', [
+            'student' => $student,
+            'returnUrl' => $returnUrl,
+        ]);
     }
 
-    public function destroy(Student $student)
+    public function destroy(Request $request, Student $student)
     {
+        $returnUrl = $this->safeStudentReturnUrl($request, $request->input('next'));
+
         $student->delete();
-        return redirect()->route('students.index');
+
+        return redirect()->to($returnUrl);
+    }
+
+    /**
+     * Accept only same-site relative paths for the post-delete redirect.
+     * This preserves class/search filters without creating an open redirect.
+     */
+    private function safeStudentReturnUrl(Request $request, ?string $next): string
+    {
+        if (
+            !$next ||
+            !str_starts_with($next, '/') ||
+            str_starts_with($next, '//') ||
+            preg_match('/[\\r\\n]/', $next)
+        ) {
+            return route('students.index');
+        }
+
+        $parts = parse_url($next);
+        if ($parts === false || isset($parts['scheme']) || isset($parts['host'])) {
+            return route('students.index');
+        }
+
+        return $next;
     }
 
     public function confirmDeleteClass(string $className)
