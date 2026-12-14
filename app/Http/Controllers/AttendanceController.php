@@ -159,11 +159,12 @@ class AttendanceController extends Controller
 
         if ($canSubmit) {
             $students = $this->loadStudents($currentClass, $isAdminUser)->all();
-            $absentStudents = [];
+            $smsIdsToDispatch = [];
+            $attendanceComplete = false;
 
-            DB::transaction(function () use ($request, $students, $currentClass, $today, &$absentStudents) {
-                // Row-level lock, same purpose as Django's select_for_update():
-                // stop a concurrent double-submit from writing a partial set.
+            // Save attendance and create its SMS outbox rows in one transaction.
+            // A database error must roll back both, never leave an unnotified absence.
+            DB::transaction(function () use ($request, $students, $currentClass, $today, &$smsIdsToDispatch, &$attendanceComplete) {
                 $existing = Attendance::whereHas('student', fn ($q) => $q->where('class_name', $currentClass))
                     ->where('date', $today)
                     ->lockForUpdate()
@@ -172,6 +173,7 @@ class AttendanceController extends Controller
 
                 $rowsToCreate = [];
                 $rowsToUpdate = [];
+                $newlyAbsentStudents = [];
                 $timestamp = now();
 
                 foreach ($students as $student) {
@@ -182,6 +184,10 @@ class AttendanceController extends Controller
                     if ($existingAttendance) {
                         if ((bool) $existingAttendance->is_present !== $isPresent) {
                             $rowsToUpdate[(int) $student->id] = $isPresent;
+                            if (!$isPresent) {
+                                // Notify only on a transition to Absent, not on every admin save.
+                                $newlyAbsentStudents[] = $student;
+                            }
                         }
                     } else {
                         $rowsToCreate[] = [
@@ -191,10 +197,9 @@ class AttendanceController extends Controller
                             'created_at' => $timestamp,
                             'updated_at' => $timestamp,
                         ];
-                    }
-
-                    if (!$isPresent) {
-                        $absentStudents[] = $student;
+                        if (!$isPresent) {
+                            $newlyAbsentStudents[] = $student;
+                        }
                     }
                 }
 
@@ -216,27 +221,40 @@ class AttendanceController extends Controller
                             'updated_at' => $timestamp,
                         ]);
                 }
+
+                $attendanceCount = Attendance::whereIn('student_id', array_map(fn ($student) => $student->id, $students))
+                    ->where('date', $today)
+                    ->count();
+                $attendanceComplete = count($students) > 0 && $attendanceCount === count($students);
+
+                if ($attendanceComplete && $newlyAbsentStudents) {
+                    $existingSmsStudentIds = AbsenceSms::whereIn(
+                        'student_id',
+                        array_map(fn ($student) => $student->id, $newlyAbsentStudents)
+                    )->where('date', $today)->pluck('student_id')->all();
+
+                    foreach ($newlyAbsentStudents as $student) {
+                        if (in_array($student->id, $existingSmsStudentIds)) {
+                            continue;
+                        }
+
+                        $sms = AbsenceSms::create([
+                            'student_id' => $student->id,
+                            'date' => $today,
+                        ]);
+                        $smsIdsToDispatch[] = $sms->id;
+                    }
+                }
             });
 
-            $attendanceCount = Attendance::whereHas('student', fn ($q) => $q->where('class_name', $currentClass))
-                ->where('date', $today)->count();
-            $classStudentCount = Student::withoutGlobalScopes()->where('class_name', $currentClass)->count();
+            // Dispatch only after the database transaction has committed.
+            foreach ($smsIdsToDispatch as $smsId) {
+                SendAbsenceSms::dispatch($smsId);
+            }
 
-            if ($classStudentCount && $attendanceCount === $classStudentCount) {
-                $existingSmsStudentIds = AbsenceSms::whereIn('student_id', array_map(fn ($s) => $s->id, $absentStudents))
-                    ->where('date', $today)->pluck('student_id')->all();
-
-                foreach ($absentStudents as $student) {
-                    if (in_array($student->id, $existingSmsStudentIds, true)) {
-                        continue;
-                    }
-                    $sms = AbsenceSms::create(['student_id' => $student->id, 'date' => $today]);
-                    SendAbsenceSms::dispatch($sms->id);
-                    $smsQueuedCount++;
-                }
-                $saved = true;
-            } else {
-                $saved = true;
+            $smsQueuedCount = count($smsIdsToDispatch);
+            $saved = true;
+            if (!$attendanceComplete) {
                 $smsWarning = 'Attendance was saved, but SMS was not sent because the class attendance is incomplete.';
             }
         }
