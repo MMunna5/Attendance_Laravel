@@ -15,7 +15,7 @@ class TeacherAttendanceController extends Controller
     {
         $today = now('Asia/Dhaka')->toDateString();
         $teachers = Teacher::orderBy('id')->get();
-        $attendanceMap = TeacherAttendance::where('date', $today)->get()->keyBy('teacher_id');
+        $attendanceMap = TeacherAttendance::whereDate('date', $today)->get()->keyBy('teacher_id');
 
         $teacherRows = $teachers->map(function ($teacher) use ($attendanceMap) {
             $record = $attendanceMap->get($teacher->id);
@@ -66,7 +66,7 @@ class TeacherAttendanceController extends Controller
                 ->get();
 
             $existing = TeacherAttendance::whereIn('teacher_id', $teachers->pluck('id'))
-                ->where('date', $today)
+                ->whereDate('date', $today)
                 ->lockForUpdate()
                 ->get()
                 ->keyBy('teacher_id');
