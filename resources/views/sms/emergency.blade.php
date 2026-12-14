@@ -7,8 +7,8 @@
 @section('content')
 <div class="max-w-3xl mx-auto">
     <div class="bg-amber-50 border border-amber-200 text-amber-900 rounded-2xl p-4 mb-5">
-        <h2 class="font-bold">Send an urgent notice to parents</h2>
-        <p class="text-sm mt-1">Choose all students, one class, or multiple specific students. The configured school name is added automatically to the SMS.</p>
+        <h2 class="font-bold">Send a bulk notice to students and teachers</h2>
+        <p class="text-sm mt-1">Choose all students, one class, selected students, all teachers, or students and teachers together. Students receive SMS on their parent mobile; teachers receive SMS on their own mobile. The configured school name is added automatically.</p>
     </div>
 
     @if(session('sms_summary'))
@@ -37,6 +37,8 @@
                 <option value="all" @selected(old('target_type', 'all') === 'all')>All students / all classes</option>
                 <option value="class" @selected(old('target_type') === 'class')>A specific class</option>
                 <option value="student" @selected(old('target_type') === 'student')>Specific student(s)</option>
+                <option value="teachers" @selected(old('target_type') === 'teachers')>All teachers</option>
+                <option value="all_with_teachers" @selected(old('target_type') === 'all_with_teachers')>All students + teachers</option>
             </select>
         </div>
 
