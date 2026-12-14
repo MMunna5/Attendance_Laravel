@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\Student;
+use App\Models\Teacher;
 use App\Models\EmergencySmsLog;
 use App\Services\SmsService;
 use App\Support\ClassChoices;
