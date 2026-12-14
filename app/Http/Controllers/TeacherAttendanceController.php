@@ -98,12 +98,15 @@ class TeacherAttendanceController extends Controller
                 // Re-saving an existing absence, or changing Absent -> Present,
                 // must not send another SMS.
                 if ($becameAbsent) {
-                    $sms = TeacherAbsenceSms::firstOrCreate([
-                        'teacher_id' => $teacher->id,
-                        'date' => $today,
-                    ]);
+                    $existingSms = TeacherAbsenceSms::where('teacher_id', $teacher->id)
+                        ->whereDate('date', $today)
+                        ->first();
 
-                    if ($sms->wasRecentlyCreated) {
+                    if (!$existingSms) {
+                        $sms = TeacherAbsenceSms::create([
+                            'teacher_id' => $teacher->id,
+                            'date' => $today,
+                        ]);
                         $smsIdsToDispatch[] = $sms->id;
                     }
                 }
