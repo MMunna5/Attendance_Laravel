@@ -253,6 +253,27 @@ class HistoryController extends Controller
             'presentCount' => $records->where('is_present', true)->count(),
             'absentCount' => $records->where('is_present', false)->count(),
             'totalMarked' => $records->count(),
+            'attendanceRecords' => $records,
+        ]);
+    }
+
+    /** Admin-only correction of one teacher's attendance on a selected date. */
+    public function correctTeacherAttendance(Request $request, Teacher $teacher)
+    {
+        $validated = $request->validate([
+            'date' => ['required', 'date_format:Y-m-d'],
+            'status' => ['required', 'in:present,absent'],
+            'month' => ['nullable', 'date_format:Y-m'],
+        ]);
+
+        TeacherAttendance::updateOrCreate(
+            ['teacher_id' => $teacher->id, 'date' => $validated['date']],
+            ['is_present' => $validated['status'] === 'present']
+        );
+
+        return redirect()->route('teacher-history-detail', [
+            'teacher' => $teacher->id,
+            'month' => $validated['month'] ?? substr($validated['date'], 0, 7),
         ]);
     }
 
