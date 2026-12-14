@@ -1,6 +1,6 @@
 # Setup notes
 
-This is a full Laravel 11 project, merged from the official `laravel/laravel`
+This is a full Laravel 12 project, merged from the official `laravel/laravel`
 skeleton (downloaded fresh from GitHub) + all the attendance-app code.
 I already applied these fixes for you inside the zip:
 - `bootstrap/app.php` — registered the `admin` middleware alias
@@ -14,6 +14,11 @@ I already applied these fixes for you inside the zip:
   or boot the app itself (no network access to packagist.org from my
   environment), so logic bugs / wrong Blade variable names are still
   possible — only syntax is verified, not behavior.
+
+## Runtime compatibility
+
+- Use PHP 8.5 for the current locked Composer dependencies. The lock file contains Symfony 8.1 packages that require PHP 8.4.1 or newer; PHP 8.3 cannot install this lock file as-is.
+- Keep `APP_DEBUG=false` and `APP_ENV=production` in production. Store `BDBULKSMS_TOKEN` and database credentials only as platform secrets/environment variables; never commit real values.
 
 ## To run it on your machine
 
@@ -30,8 +35,10 @@ php artisan serve
 In a second terminal, start the SMS queue worker (this replaces Django's
 `process_sms_queue` background command):
 ```bash
-php artisan queue:work --tries=5 --backoff=300
+php artisan queue:work --queue=default --sleep=5 --tries=5 --backoff=300 --timeout=120
 ```
+
+For Render production, run that command as a dedicated Background Worker service using the same database and environment variables as the web service. Do not rely on a terminal session or a web request to keep the queue alive. Confirm the worker is running before enabling SMS collection/attendance in production.
 
 Then create your first admin user (no seeder is included yet):
 ```bash
