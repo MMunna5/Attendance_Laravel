@@ -112,7 +112,7 @@ class EmergencySmsController extends Controller
                             'detail' => $detail,
                         ]);
                     }
-                } catch (\\Throwable $exception) {
+                } catch (\Throwable $exception) {
                     if ($billingLog) {
                         $billingLog->delete();
                     }
