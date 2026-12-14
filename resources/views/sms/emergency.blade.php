@@ -1,6 +1,6 @@
 @extends('layouts.app')
-@section('title', 'Emergency SMS - Attendance Register')
-@section('header_title', 'Emergency SMS / Notice')
+@section('title', 'Bulk SMS - Attendance Register')
+@section('header_title', 'Bulk SMS / Notice')
 @section('header_links')
 @endsection
 
@@ -107,7 +107,7 @@
         </div>
 
         <button id="send-emergency-sms" type="submit" class="w-full sm:w-auto rounded-xl bg-forest text-white font-semibold px-6 py-3 hover:opacity-90">
-            Send Emergency SMS
+            Send Bulk SMS
         </button>
     </form>
 </div>
