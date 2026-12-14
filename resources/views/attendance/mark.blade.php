@@ -7,41 +7,35 @@
 <style>
 /* Clearer, more readable student attendance rows */
 .student-attendance-row{
-    padding:15px!important;
-    gap:12px!important;
-    border-color:#dce5de!important;
-    border-radius:14px!important;
+    display:flex!important;flex-wrap:nowrap!important;align-items:center!important;
+    padding:12px!important;gap:10px!important;
+    border-color:#dce5de!important;border-radius:14px!important;
     box-shadow:0 2px 7px rgba(27,55,42,.06)!important;
     transition:border-color .18s ease,box-shadow .18s ease,transform .18s ease;
 }
-.student-attendance-row:hover{
-    border-color:#a9c0af!important;
-    box-shadow:0 5px 13px rgba(27,55,42,.10)!important;
-    transform:translateY(-1px);
-}
-.student-attendance-row>div:first-child{
-    width:42px!important;height:42px!important;min-width:42px;
-    font-size:14px!important;font-weight:700!important;
-}
-.student-attendance-row>div:nth-child(2) .text-sm,
-.student-attendance-row>div:nth-child(2) .font-semibold{
-    font-size:16px!important;line-height:1.5!important;font-weight:700!important;
-}
-.student-attendance-row>div:nth-child(2)>div:not(.font-semibold){
-    font-size:13px!important;line-height:1.45!important;margin-top:2px;
-}
-.student-attendance-row>div:nth-child(3) span{
-    font-size:12px!important;padding:9px 13px!important;border-radius:9px!important;
-}
-.student-attendance-row .present-option,
-.student-attendance-row .absent-option{
-    font-size:13px!important;padding:9px 14px!important;border-radius:9px!important;
-}
+.student-attendance-row:hover{border-color:#a9c0af!important;box-shadow:0 5px 13px rgba(27,55,42,.10)!important;transform:translateY(-1px)}
+.student-attendance-row>div:first-child{width:36px!important;height:36px!important;min-width:36px;font-size:13px!important;font-weight:700!important}
+.student-attendance-row>div:nth-child(2){flex:1 1 auto!important;min-width:0!important}
+.student-attendance-row .student-name-line{display:flex;flex-wrap:wrap;align-items:baseline;column-gap:8px;row-gap:2px}
+.student-attendance-row .student-name{font-size:14px!important;line-height:1.35!important;font-weight:700!important}
+.student-attendance-row .student-mobile{font-size:11px!important;line-height:1.3!important}
+.student-attendance-row .attendance-week-history{margin-top:3px;min-width:0}
+.student-attendance-row .attendance-week-days{display:flex;flex-wrap:nowrap;align-items:center;gap:4px;overflow:hidden}
+.student-attendance-row .attendance-day{display:inline-flex;align-items:center;gap:3px;padding:2px 5px;border-radius:6px;font-size:10px;line-height:1.2;font-weight:700;white-space:nowrap}
+.student-attendance-row .attendance-day-date{color:#64756a}
+.student-attendance-row .attendance-day-present{background:#dcfce7;color:#166534}
+.student-attendance-row .attendance-day-absent{background:#fee2e2;color:#991b1b}
+.student-attendance-row .attendance-day-none{background:#f1f5f9;color:#64748b}
+.student-attendance-row>div:nth-child(3){width:auto!important;flex:0 0 auto!important;display:flex!important;flex-wrap:nowrap!important;gap:5px!important}
+.student-attendance-row>div:nth-child(3) span{font-size:11px!important;padding:7px 9px!important;border-radius:8px!important}
+.student-attendance-row .present-option,.student-attendance-row .absent-option{font-size:11px!important;padding:7px 9px!important;border-radius:8px!important}
 @media(max-width:639px){
-    .student-attendance-row{padding:13px!important;gap:10px!important}
-    .student-attendance-row>div:nth-child(2) .text-sm,
-    .student-attendance-row>div:nth-child(2) .font-semibold{font-size:16px!important}
-    .student-attendance-row>div:nth-child(3){gap:8px!important}
+    .student-attendance-row{padding:9px!important;gap:7px!important}
+    .student-attendance-row>div:first-child{width:32px!important;height:32px!important;min-width:32px}
+    .student-attendance-row .student-name{font-size:13px!important}
+    .student-attendance-row .attendance-day{padding:2px 4px;font-size:9px}
+    .student-attendance-row>div:nth-child(3){gap:4px!important}
+    .student-attendance-row .present-option,.student-attendance-row .absent-option{padding:6px 7px!important;font-size:10px!important}
 }
 @media(prefers-reduced-motion:reduce){.student-attendance-row{transition:none}.student-attendance-row:hover{transform:none}}
 </style>
@@ -168,19 +162,31 @@
 
     <div class="space-y-2 mb-6">
         @foreach($studentRows as $item)
-        <div class="student-attendance-row bg-white border border-gray-200 rounded-xl p-3 flex flex-wrap sm:flex-nowrap items-center gap-3 shadow-sm">
+        <div class="student-attendance-row bg-white border border-gray-200 rounded-xl p-3 flex flex-nowrap items-center gap-3 shadow-sm">
             <div class="w-9 h-9 rounded-full border-2 border-gold flex items-center justify-center text-xs font-bold text-gold flex-shrink-0 bg-gold/5">
                 {{ $item['student']->roll_no }}
             </div>
-            <div class="flex-1 min-w-[calc(100%-3rem)] sm:min-w-0">
-                <div class="font-semibold text-forest-deep break-words text-sm">{{ $item['student']->name }}</div>
-                @if($item['student']->parent_mobile)
-                <div class="text-[11px] text-ink-soft">{{ $item['student']->parent_mobile }}</div>
-                @else
-                <div class="text-[11px] text-absent">No phone</div>
-                @endif
+            <div class="flex-1 min-w-0">
+                <div class="student-name-line">
+                    <div class="student-name text-forest-deep break-words">{{ $item['student']->name }}</div>
+                    @if($item['student']->parent_mobile)
+                    <div class="student-mobile text-ink-soft">{{ $item['student']->parent_mobile }}</div>
+                    @else
+                    <div class="student-mobile text-absent">No phone</div>
+                    @endif
+                </div>
+                <div class="attendance-week-history" aria-label="Last five active attendance days">
+                    <div class="attendance-week-days">
+                        @foreach(($item['history'] ?? []) as $day)
+                        <div class="attendance-day attendance-day-{{ $day['status'] }}" title="{{ \Carbon\Carbon::parse($day['date'])->format('l, d M Y') }}: {{ $day['status'] === 'present' ? 'Present' : ($day['status'] === 'absent' ? 'Absent' : 'Not recorded') }}">
+                            <span class="attendance-day-date">{{ \Carbon\Carbon::parse($day['date'])->format('d') }}</span>
+                            <span>{{ $day['status'] === 'present' ? 'P' : ($day['status'] === 'absent' ? 'A' : '—') }}</span>
+                        </div>
+                        @endforeach
+                    </div>
+                </div>
             </div>
-            <div class="w-full sm:w-auto flex gap-1.5 sm:flex-shrink-0 justify-end">
+            <div class="w-auto flex flex-nowrap gap-1.5 flex-shrink-0 justify-end">
                 @if($alreadyMarked && !$isAdminUser)
                     @if($item['is_present'])
                     <span class="px-3 py-1.5 rounded-lg text-[11px] font-bold bg-present text-white">Present</span>
